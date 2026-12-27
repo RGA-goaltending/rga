@@ -189,7 +189,8 @@ export default function AdminDashboard() {
   const handleUpdateStatus = async (bookingId: string, slotId: string, newStatus: string) => {
     if (!confirm(`Mark as ${newStatus}?`)) return;
     try {
-      const res = await fetch('/api/booking/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bookingId, slotId, status: newStatus }) });
+      const idToken = await auth.currentUser?.getIdToken();
+      const res = await fetch('/api/booking/status', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ bookingId, slotId, status: newStatus }) });
       if (res.ok) setSuccessMsg("Updated!"); else alert("Error");
     } catch (e) { alert("Error"); }
   };

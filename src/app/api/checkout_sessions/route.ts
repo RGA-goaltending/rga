@@ -9,9 +9,9 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { bookingId, slotId, price, packageName, customerEmail, customerName, userId, type } = body; // Added type
+    const { bookingId, customerEmail } = body;
 
-    if (!bookingId || !price) {
+    if (!bookingId) {
       return NextResponse.json({ error: 'Missing payment details' }, { status: 400 });
     }
 
@@ -31,8 +31,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'This booking is not approved for payment yet.' }, { status: 403 });
     }
 
+    // Everything that affects the payment comes from our database, never from the browser
+    const { slotId, userId, type } = bookingData;
+    let { price, packageName } = bookingData;
+
+    // Older bookings may not have the price saved, so read it from the slot
+    if ((!price || !packageName) && type !== 'event' && slotId) {
+      const slotData = (await adminDb.collection('training_slots').doc(slotId).get()).data();
+      price = price || slotData?.price;
+      packageName = packageName || slotData?.packageName;
+    }
+
     // 2. Price Calculation (13% HST)
     const BASE_PRICE = Number(price);
+    if (!(BASE_PRICE > 0)) {
+      return NextResponse.json({ error: 'Booking price is missing.' }, { status: 400 });
+    }
     const HST_RATE = 0.13;
     const TOTAL_AMOUNT = BASE_PRICE * (1 + HST_RATE);
     const UNIT_AMOUNT_CENTS = Math.round(TOTAL_AMOUNT * 100);
@@ -59,7 +73,7 @@ export async function POST(req: NextRequest) {
       metadata: {
         bookingId, // Pass Booking ID to Webhook
         slotId,
-        userId,
+        userId: userId || 'guest',
         type: type || 'slot' // Pass type
       },
       customer_email: customerEmail,

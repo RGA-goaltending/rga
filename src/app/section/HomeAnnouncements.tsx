@@ -91,8 +91,8 @@ export default function HomeAnnouncements() {
                   <div className="flex flex-wrap gap-4 text-xs font-mono opacity-70 mb-8 uppercase">
                      <div className="flex items-center gap-2">
                         <Calendar size={14} /> 
-                        {new Date(event.startDate).toLocaleDateString('en-US', {month:'short', day:'numeric'})} - 
-                        {new Date(event.endDate).toLocaleDateString('en-US', {month:'short', day:'numeric'})}
+                        {new Date(event.startDate + 'T12:00:00').toLocaleDateString('en-US', {month:'short', day:'numeric'})} - 
+                        {new Date(event.endDate + 'T12:00:00').toLocaleDateString('en-US', {month:'short', day:'numeric'})}
                      </div>
                      <div className="flex items-center gap-2">
                          <AlertCircle size={14} /> {event.capacity - event.bookedCount} Spots Left
