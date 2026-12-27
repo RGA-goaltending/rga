@@ -140,7 +140,7 @@ export default function CampsPage() {
 
                              {/* ACTION BUTTON */}
                              <Link 
-                                href="/book" 
+                                href={`/book?camp=${event.id}`}
                                 className="w-full py-4 bg-white text-black font-black uppercase tracking-widest text-center hover:bg-[#D52B1E] hover:text-white transition-all rounded shadow-[0_0_20px_rgba(255,255,255,0.1)] hover:shadow-[0_0_30px_rgba(213,43,30,0.4)]"
                              >
                                 Register Now
