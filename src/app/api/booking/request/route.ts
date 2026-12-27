@@ -8,13 +8,20 @@ export async function POST(req: NextRequest) {
     const { slotId, type, customerName, customerEmail, customerPhone, userId } = body; // Added type
 
     // Validate inputs
-    if (!slotId || !customerName || !userId) {
+    // Camps can be requested without an account. Regular sessions still need one.
+    const isGuest = type === 'event' && !userId;
+
+    if (!slotId || !customerName || (!userId && !isGuest)) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    }
+    if (isGuest && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(customerEmail || '')) || !customerPhone)) {
+      return NextResponse.json({ error: 'Please enter a valid email and phone number.' }, { status: 400 });
     }
 
     let bookingData: any = {
       slotId,
-      userId,
+      userId: isGuest ? null : userId,
+      guest: isGuest,
       clientName: customerName,
       clientEmail: customerEmail,
       clientPhone: customerPhone,
@@ -39,6 +46,10 @@ export async function POST(req: NextRequest) {
       // Check Capacity
       if (eventData.bookedCount >= eventData.capacity) {
         return NextResponse.json({ error: 'This camp is fully booked.' }, { status: 409 });
+      }
+
+      if (isGuest && eventData.status !== 'active') {
+        return NextResponse.json({ error: 'Registration for this camp is closed.' }, { status: 409 });
       }
 
       bookingData.packageName = eventData.title;
