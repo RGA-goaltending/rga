@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { db } from '../lib/firebase';
-import { collection, query, orderBy, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, orderBy, onSnapshot, getDocs } from 'firebase/firestore';
 import { Loader, User, Users, Clock, ArrowRight, ArrowLeft, Calendar, CheckCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useRouter } from 'next/navigation';
@@ -52,7 +52,26 @@ export default function BookSession() {
 
   // 1. Fetch Slots & Camps (Admin & User)
   useEffect(() => {
-    if (!loading && !user) router.push('/login');
+    if (!loading && !user) {
+      // Camps can be booked without an account: /book?camp=<id> (from the Camps page)
+      const campId = new URLSearchParams(window.location.search).get('camp');
+      if (!campId) {
+        router.push('/login');
+        return;
+      }
+
+      getDocs(query(collection(db, "events"), where("status", "==", "active")))
+        .then((snapshot) => {
+          const campDoc = snapshot.docs.find(d => d.id === campId);
+          if (campDoc) handleSelectEvent({ id: campDoc.id, ...campDoc.data(), type: 'event' } as EventCamp);
+          else router.push('/camps');
+        })
+        .catch((err) => {
+          console.error("Error fetching camp:", err);
+          router.push('/camps');
+        });
+      return;
+    }
 
     if (user) {
       // Fetch Slots
@@ -169,7 +188,9 @@ export default function BookSession() {
     return `${hour % 12 || 12}:${m} ${hour >= 12 ? 'PM' : 'AM'}`;
   };
 
-  if (loading || !user) return <div className="h-screen bg-[#050505] flex items-center justify-center text-white"><Loader className="animate-spin text-[#D52B1E]" /></div>;
+  const isGuest = !user;
+
+  if (loading || (isGuest && !selectedSlot)) return <div className="h-screen bg-[#050505] flex items-center justify-center text-white"><Loader className="animate-spin text-[#D52B1E]" /></div>;
 
   if (successMode) {
     return (
@@ -178,9 +199,11 @@ export default function BookSession() {
         <h1 className="text-3xl font-black uppercase mb-4">Request Sent</h1>
         <p className="text-gray-400 max-w-md mb-8">
           Your request for <strong>{selectedSlot?.packageName}</strong> is now Pending. <br />
-          We will contact you to confirm details. Once approved, you can pay in your My Bookings tab.
+          {isGuest
+            ? <>We will contact you to confirm details. Once approved, we will email a payment link to <strong>{email}</strong>.</>
+            : <>We will contact you to confirm details. Once approved, you can pay in your My Bookings tab.</>}
         </p>
-        <button onClick={() => router.push('/my-bookings')} className="bg-white text-black px-8 py-3 rounded font-bold uppercase tracking-widest hover:bg-[#D52B1E] hover:text-white transition-all">Go to My Bookings</button>
+        <button onClick={() => router.push(isGuest ? '/camps' : '/my-bookings')} className="bg-white text-black px-8 py-3 rounded font-bold uppercase tracking-widest hover:bg-[#D52B1E] hover:text-white transition-all">{isGuest ? 'Back to Camps' : 'Go to My Bookings'}</button>
       </div>
     );
   }
@@ -266,11 +289,18 @@ export default function BookSession() {
         {/* STEP 3 */}
         {step === 3 && selectedSlot && (
           <div className="animate-in fade-in slide-in-from-bottom-8 duration-500">
-            <button onClick={() => setStep(2)} className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gray-500 hover:text-white mb-6"><ArrowLeft size={14} /> Back</button>
+            <button onClick={() => isGuest ? router.push('/camps') : setStep(2)} className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gray-500 hover:text-white mb-6"><ArrowLeft size={14} /> Back</button>
             <div className="bg-[#111] border border-white/10 p-8 rounded-2xl">
               <h2 className="text-xl font-black uppercase text-white mb-8">Request Booking</h2>
+              {isGuest && (
+                <div className="mb-6">
+                  <h3 className="text-2xl font-black uppercase text-white leading-none mb-2">{selectedSlot.packageName}</h3>
+                  <p className="text-xs text-gray-400 font-mono mb-2">{selectedSlot.date}</p>
+                  <p className="text-sm font-bold text-[#D52B1E]">${selectedSlot.price} + HST</p>
+                </div>
+              )}
               <div className="bg-yellow-500/10 border border-yellow-500/30 p-4 mb-6 rounded text-sm text-yellow-500">
-                <strong>Note:</strong> No payment required yet. We will confirm the arena and then you can pay in your account.
+                <strong>Note:</strong> No payment required yet. {isGuest ? 'No account needed. We will confirm your request and email you a payment link.' : 'We will confirm the arena and then you can pay in your account.'}
               </div>
               <form onSubmit={handleRequestBooking} className="space-y-4 max-w-lg mx-auto">
                 <div><label className="text-[10px] uppercase font-bold text-gray-500">Name</label><input type="text" required value={name} onChange={e => setName(e.target.value)} className="w-full bg-black border border-white/20 p-4 text-white text-sm rounded focus:border-[#D52B1E] outline-none" /></div>
