@@ -95,7 +95,9 @@ export async function POST(req: Request) {
 
                   Your payment was successful! Your training session is now fully secured.
                   
-                  You can view your confirmed schedule in the "My Bookings" tab on our website.
+                  ${userId === 'guest'
+              ? 'Your camp spot is confirmed. If you have any questions, call us at 438-855-9083.'
+              : 'You can view your confirmed schedule in the "My Bookings" tab on our website.'}
 
                   Thank you,
                   RGA Team
